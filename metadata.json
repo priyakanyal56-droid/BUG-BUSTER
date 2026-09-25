@@ -1,0 +1,10 @@
+{
+  "name": "BugBuster - Code Complexity & Performance Analyzer",
+  "description": "Production-grade, futuristic SaaS code complexity & performance analyzer with Big-O time and space estimation, camera scanning, file uploads, and historical benchmarks.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
