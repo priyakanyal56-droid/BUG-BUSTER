@@ -4,5 +4,13 @@ dist/
 coverage/
 .DS_Store
 *.log
-.env*
+.env
+.env.local
+.env.*
 !.env.example
+serviceAccountKey.json
+firebase-applet-config.json
+**/serviceAccountKey.json
+**/firebase-applet-config.json
+__pycache__/
+*.pyc

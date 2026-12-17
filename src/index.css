@@ -30,3 +30,16 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(6, 182, 212, 0.4);
 }
+
+/* Monaco Editor Problem Jump-to-Line Highlights */
+.line-highlight-error {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-left: 3px solid #ef4444 !important;
+  box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.15);
+}
+
+.line-highlight-warning {
+  background: rgba(245, 158, 11, 0.22) !important;
+  border-left: 3px solid #f59e0b !important;
+  box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.15);
+}

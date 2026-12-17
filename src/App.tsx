@@ -18,8 +18,8 @@ import { CameraScannerModal } from './components/CameraScannerModal';
 import { PresetsModal } from './components/PresetsModal';
 import { AuthModal } from './components/AuthModal';
 import { DocsModal } from './components/DocsModal';
-import { ProModal } from './components/ProModal';
 import { ChatbotDrawer } from './components/ChatbotDrawer';
+import { EditorProblem } from './types/problems';
 import { Minimize2 } from 'lucide-react';
 
 export default function App() {
@@ -50,14 +50,15 @@ export default function App() {
   // Presets Modal State
   const [isPresetsOpen, setIsPresetsOpen] = useState<boolean>(false);
 
-  // Pro Pricing Modal State
-  const [isProModalOpen, setIsProModalOpen] = useState<boolean>(false);
-
   // Enlarge / Fullscreen Modal State
   const [enlargedPanel, setEnlargedPanel] = useState<'editor' | 'metrics' | 'chart' | 'suggestions' | null>(null);
 
   // AI Assistant Chatbot State
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
+
+  // Real-time Linter Problems State
+  const [problems, setProblems] = useState<EditorProblem[]>([]);
+  const [isProblemsOpen, setIsProblemsOpen] = useState<boolean>(false);
 
   // Auth State
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
@@ -226,7 +227,6 @@ export default function App() {
           onNavigateToAnalyzer={() => setCurrentPage('analyzer')}
           onOpenDocs={() => setIsDocsOpen(true)}
           onOpenAuth={() => setIsAuthOpen(true)}
-          onOpenPro={() => setIsProModalOpen(true)}
           currentUser={currentUser}
           onSignOut={handleSignOut}
         />
@@ -244,7 +244,6 @@ export default function App() {
             onOpenAuth={() => setIsAuthOpen(true)}
             onOpenDocs={() => setIsDocsOpen(true)}
             onOpenChat={() => setIsChatOpen(true)}
-            onOpenPro={() => setIsProModalOpen(true)}
             onNavigateHome={() => setCurrentPage('landing')}
             currentUser={currentUser}
             onSignOut={handleSignOut}
@@ -289,6 +288,9 @@ export default function App() {
                   onCursorChange={setCursorPos}
                   isEnlarged={enlargedPanel === 'editor'}
                   onToggleEnlarge={() => setEnlargedPanel(enlargedPanel === 'editor' ? null : 'editor')}
+                  onProblemsChange={setProblems}
+                  isProblemsOpen={isProblemsOpen}
+                  onToggleProblemsOpen={() => setIsProblemsOpen(!isProblemsOpen)}
                 />
               </section>
 
@@ -336,6 +338,9 @@ export default function App() {
             language={language}
             isAnalyzing={isAnalyzing}
             cursorPos={cursorPos}
+            errorCount={problems.filter(p => p.severity === 'error').length}
+            warningCount={problems.filter(p => p.severity === 'warning').length}
+            onToggleProblems={() => setIsProblemsOpen(!isProblemsOpen)}
           />
 
         </div>
@@ -393,6 +398,9 @@ export default function App() {
                   onCursorChange={setCursorPos}
                   isEnlarged={true}
                   onToggleEnlarge={() => setEnlargedPanel(null)}
+                  onProblemsChange={setProblems}
+                  isProblemsOpen={isProblemsOpen}
+                  onToggleProblemsOpen={() => setIsProblemsOpen(!isProblemsOpen)}
                 />
               )}
 
@@ -480,12 +488,6 @@ export default function App() {
           setCurrentUser(user);
           performAnalysis(code, language, filename);
         }}
-      />
-
-      {/* 💎 Pro Upgrade Modal — ₹500 */}
-      <ProModal
-        isOpen={isProModalOpen}
-        onClose={() => setIsProModalOpen(false)}
       />
 
       {/* 📖 Big-O Complexity Documentation Modal */}

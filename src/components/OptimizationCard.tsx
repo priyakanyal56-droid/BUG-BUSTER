@@ -67,14 +67,24 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.3)]">
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-4 h-4 text-cyan-300 animate-pulse" />
           </div>
           <div>
-            <h4 className="text-xs font-bold text-white font-mono flex items-center gap-1.5">
-              <span>AI Suggestions & Optimizations</span>
-            </h4>
-            <p className="text-[10px] text-purple-300 font-mono">
-              {suggestion.expectedImprovement}
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-white font-mono flex items-center gap-1.5">
+                <span>Gemini Code Optimization</span>
+              </h4>
+              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                Gemini 3.8 Flash
+              </span>
+              {suggestion.speedupBadge && (
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  {suggestion.speedupBadge}
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] text-purple-300 font-mono mt-0.5">
+              {suggestion.expectedImprovement || 'Algorithmic Optimization'}
             </p>
           </div>
         </div>
@@ -85,11 +95,12 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
               applied
                 ? 'bg-emerald-500 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.5)]'
-                : 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] active:scale-95'
+                : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] active:scale-95 border border-purple-400/40'
             }`}
+            title="Replace code in editor with Gemini optimized solution"
           >
-            {applied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5" />}
-            <span>{applied ? 'Applied!' : 'Apply Fix'}</span>
+            {applied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Zap className="w-3.5 h-3.5 text-yellow-300" />}
+            <span>{applied ? 'Applied to Editor!' : 'Apply Fix'}</span>
           </button>
 
           {/* Enlarge / Fullscreen (Maximize / Minimize) Button */}
@@ -105,8 +116,14 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
         </div>
       </div>
 
-      {/* Bullet list of actionable suggestions */}
+      {/* Title & Bullet list of actionable suggestions */}
       <div className="space-y-1.5 mb-3 font-mono text-xs text-slate-200">
+        {suggestion.title && (
+          <div className="text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+            <span>{suggestion.title}</span>
+          </div>
+        )}
         <div className="p-2 rounded-lg bg-slate-950/70 border border-purple-500/20 flex items-start gap-2">
           <span className="text-cyan-400 font-bold shrink-0 mt-0.5">→</span>
           <span className="text-[11px] leading-relaxed">
@@ -124,7 +141,7 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
         </div>
       </div>
 
-      {/* Code Diff Display: Side-by-side if enlarged, single box if compact */}
+      {/* Code Diff Display */}
       {isEnlarged ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
           {/* Original Snippet */}
@@ -145,7 +162,7 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
             <div className="px-3 py-1.5 bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-300">
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>Optimized Replacement Code</span>
+                <span>Gemini Optimized Replacement</span>
               </span>
               <button
                 onClick={handleCopyOptimized}
@@ -161,24 +178,43 @@ export const OptimizationCard: React.FC<OptimizationCardProps> = ({
           </div>
         </div>
       ) : (
-        /* Compact Code Diff Box */
-        <div className="rounded-lg bg-slate-950/90 border border-emerald-500/30 overflow-hidden font-mono text-xs">
-          <div className="px-3 py-1.5 bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-300">
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>Recommended Replacement Code</span>
-            </span>
-            <button
-              onClick={handleCopyOptimized}
-              className="flex items-center gap-1 hover:text-white cursor-pointer"
-            >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+        /* Compact Code Diff Box showing Original & Optimized */
+        <div className="space-y-2 font-mono text-xs">
+          {suggestion.originalSnippet && suggestion.originalSnippet !== suggestion.optimizedSnippet && (
+            <div className="rounded-lg bg-slate-950/90 border border-rose-500/20 overflow-hidden">
+              <div className="px-3 py-1 bg-rose-950/30 border-b border-rose-500/10 flex items-center justify-between text-[9px] text-rose-300">
+                <span className="flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                  <span>Identified Bottleneck (Input Code)</span>
+                </span>
+              </div>
+              <pre className="p-2 text-[10px] text-rose-200/80 overflow-x-auto leading-relaxed scrollbar-thin max-h-20">
+                <code>{suggestion.originalSnippet}</code>
+              </pre>
+            </div>
+          )}
+
+          <div className="rounded-lg bg-slate-950/90 border border-emerald-500/30 overflow-hidden">
+            <div className="px-3 py-1.5 bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-300">
+              <span className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>Gemini Optimized Replacement</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCopyOptimized}
+                  className="flex items-center gap-1 hover:text-white cursor-pointer"
+                  title="Copy optimized code"
+                >
+                  {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+            <pre className="p-2.5 text-[11px] text-emerald-200 overflow-x-auto leading-relaxed scrollbar-thin max-h-40">
+              <code>{suggestion.optimizedSnippet}</code>
+            </pre>
           </div>
-          <pre className="p-2.5 text-[11px] text-emerald-200 overflow-x-auto leading-relaxed scrollbar-thin">
-            <code>{suggestion.optimizedSnippet}</code>
-          </pre>
         </div>
       )}
 

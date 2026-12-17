@@ -18,7 +18,8 @@ import {
   FileCode,
   Settings,
   HelpCircle,
-  Bot
+  Bot,
+  Home
 } from 'lucide-react';
 import { AppUser } from '../services/firebaseAuth';
 import { CodePreset } from '../types/analyzer';
@@ -31,7 +32,6 @@ interface WorkspaceNavbarProps {
   onOpenAuth: () => void;
   onOpenDocs: () => void;
   onOpenChat: () => void;
-  onOpenPro?: () => void;
   onNavigateHome: () => void;
   currentUser: AppUser | null;
   onSignOut: () => void;
@@ -50,7 +50,6 @@ export const WorkspaceNavbar: React.FC<WorkspaceNavbarProps> = ({
   onOpenAuth,
   onOpenDocs,
   onOpenChat,
-  onOpenPro,
   onNavigateHome,
   currentUser,
   onSignOut,
@@ -219,6 +218,16 @@ export const WorkspaceNavbar: React.FC<WorkspaceNavbarProps> = ({
           )}
         </div>
 
+        {/* Home Option */}
+        <button
+          onClick={onNavigateHome}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md hover:bg-white/5 hover:text-cyan-300 text-slate-300 transition-colors cursor-pointer"
+          title="Return to Home Landing Page"
+        >
+          <Home className="w-3.5 h-3.5 text-cyan-400" />
+          <span>Home</span>
+        </button>
+
         {/* Settings / Docs */}
         <button
           onClick={onOpenDocs}
@@ -229,23 +238,8 @@ export const WorkspaceNavbar: React.FC<WorkspaceNavbarProps> = ({
         </button>
       </div>
 
-      {/* RIGHT ZONE: Plans Badges, AI Assistant, Firebase Auth & Share Controls */}
+      {/* RIGHT ZONE: AI Assistant, Firebase Auth & Share Controls */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* Plans Indicators: Free Plan & Upgrade to Pro — ₹500 */}
-        <div className="hidden lg:flex items-center gap-1.5">
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-white/5 border border-white/10 text-slate-300">
-            Free Plan
-          </span>
-          <button
-            onClick={onOpenPro}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-purple-600/20 hover:from-amber-500/30 hover:to-purple-600/30 border border-amber-500/40 text-amber-300 hover:text-white shadow-[0_0_12px_rgba(245,158,11,0.25)] transition-all cursor-pointer active:scale-95"
-            title="Upgrade to Pro Plan — ₹500"
-          >
-            <Sparkles className="w-3 h-3 text-amber-400" />
-            <span>Upgrade to Pro — ₹500</span>
-          </button>
-        </div>
-
         {/* 🤖 AI Assistant Toggle Button */}
         <button
           onClick={onOpenChat}
@@ -290,7 +284,7 @@ export const WorkspaceNavbar: React.FC<WorkspaceNavbarProps> = ({
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-[#06B6D4] shadow-[0_0_15px_rgba(6,182,212,0.4)] text-cyan-300 hover:text-white text-xs font-mono transition-all cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Login / Sign-Up</span>
+            <span>Log In</span>
           </button>
         )}
       </div>

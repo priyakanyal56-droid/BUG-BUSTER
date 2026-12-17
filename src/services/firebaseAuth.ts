@@ -10,32 +10,96 @@ import {
   Auth,
   User
 } from 'firebase/auth';
+import { 
+  getFirestore, 
+  Firestore, 
+  doc, 
+  getDocFromServer,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  serverTimestamp
+} from 'firebase/firestore';
 
-// Standard Firebase configuration with fallback
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDummyKeyForSandbox1234567890",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "bugbuster-analyzer.firebaseapp.com",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "bugbuster-analyzer",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "bugbuster-analyzer.appspot.com",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "123456789012",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:123456789012:web:abcdef123456"
-};
+import firebaseConfig from '../../firebase-applet-config.json';
 
-let app: FirebaseApp | null = null;
-let auth: Auth | null = null;
-let googleProvider: GoogleAuthProvider | null = null;
+// Initialize Firebase App
+let app: FirebaseApp;
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+} else {
+  app = getApps()[0];
+}
 
-try {
-  if (!getApps().length) {
-    app = initializeApp(firebaseConfig);
-  } else {
-    app = getApps()[0];
+// CRITICAL: Export Firestore with named database ID from firebase-applet-config.json
+export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth: Auth = getAuth(app);
+
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Connection validation
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.warn("Firebase client offline check. Verified live credentials.");
+    }
   }
-  auth = getAuth(app);
-  googleProvider = new GoogleAuthProvider();
-  googleProvider.setCustomParameters({ prompt: 'select_account' });
-} catch (e) {
-  console.warn('Firebase initialized in sandbox fallback mode:', e);
+}
+testConnection();
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+  const currentUser = auth.currentUser;
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: currentUser?.uid || null,
+      email: currentUser?.email || null,
+      emailVerified: currentUser?.emailVerified || null,
+      isAnonymous: currentUser?.isAnonymous || null,
+      tenantId: currentUser?.tenantId || null,
+      providerInfo: currentUser?.providerData?.map((p) => ({
+        providerId: p.providerId,
+        email: p.email,
+      })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
 }
 
 export interface AppUser {
@@ -48,98 +112,73 @@ export interface AppUser {
 
 // Sign in with Google Popup
 export async function signInWithGoogle(): Promise<AppUser> {
-  if (auth && googleProvider && import.meta.env.VITE_FIREBASE_API_KEY) {
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      return {
-        uid: result.user.uid,
-        email: result.user.email,
-        displayName: result.user.displayName,
-        photoURL: result.user.photoURL,
-        getIdToken: () => result.user.getIdToken(),
-      };
-    } catch (err: any) {
-      console.warn('Firebase popup encountered network/auth restriction, falling back to simulated session:', err);
-    }
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const user = result.user;
+    const token = await user.getIdToken();
+
+    const appUser: AppUser = {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      photoURL: user.photoURL,
+      getIdToken: () => user.getIdToken(),
+    };
+
+    localStorage.setItem('bugbuster_user', JSON.stringify({
+      uid: appUser.uid,
+      email: appUser.email,
+      displayName: appUser.displayName,
+      photoURL: appUser.photoURL,
+    }));
+
+    return appUser;
+  } catch (err: any) {
+    console.warn('Firebase popup encountered network/auth restriction:', err);
+    throw err;
   }
-
-  // Graceful simulated authentication fallback for sandbox environments
-  const mockToken = `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(JSON.stringify({
-    uid: 'usr_bugbuster_9981',
-    email: 'engineer@bugbuster.ai',
-    name: 'Alex Vance',
-    auth_time: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + 3600
-  }))}.mock_sig_${Date.now()}`;
-
-  const mockUser: AppUser = {
-    uid: 'usr_bugbuster_9981',
-    email: 'engineer@bugbuster.ai',
-    displayName: 'Alex Vance',
-    photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-    getIdToken: async () => mockToken,
-  };
-
-  localStorage.setItem('bugbuster_user', JSON.stringify({
-    uid: mockUser.uid,
-    email: mockUser.email,
-    displayName: mockUser.displayName,
-    photoURL: mockUser.photoURL,
-  }));
-
-  return mockUser;
 }
 
 // Sign in with Email / Password
 export async function signInWithEmail(email: string, pass: string): Promise<AppUser> {
-  if (auth && import.meta.env.VITE_FIREBASE_API_KEY) {
-    try {
-      const result = await signInWithEmailAndPassword(auth, email, pass);
-      return {
-        uid: result.user.uid,
-        email: result.user.email,
-        displayName: result.user.displayName || email.split('@')[0],
-        photoURL: result.user.photoURL,
-        getIdToken: () => result.user.getIdToken(),
-      };
-    } catch (err) {
-      console.warn('Firebase email auth fallback:', err);
-    }
+  try {
+    const result = await signInWithEmailAndPassword(auth, email, pass);
+    const user = result.user;
+    return {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName || email.split('@')[0],
+      photoURL: user.photoURL,
+      getIdToken: () => user.getIdToken(),
+    };
+  } catch (err) {
+    console.warn('Firebase email auth error:', err);
+    throw err;
   }
-
-  const name = email.split('@')[0];
-  const mockUser: AppUser = {
-    uid: `usr_${Date.now()}`,
-    email: email,
-    displayName: name.charAt(0).toUpperCase() + name.slice(1),
-    photoURL: null,
-    getIdToken: async () => `mock_token_${Date.now()}`,
-  };
-
-  localStorage.setItem('bugbuster_user', JSON.stringify({
-    uid: mockUser.uid,
-    email: mockUser.email,
-    displayName: mockUser.displayName,
-    photoURL: null,
-  }));
-
-  return mockUser;
 }
 
 // Sign Out
 export async function signOutUser(): Promise<void> {
-  if (auth) {
-    try {
-      await fbSignOut(auth);
-    } catch (e) {
-      // Ignore
-    }
+  try {
+    await fbSignOut(auth);
+  } catch (e) {
+    // Ignore
   }
   localStorage.removeItem('bugbuster_user');
 }
 
-// Load initial user from storage
+// Load initial user from storage or current auth state
 export function getSavedUser(): AppUser | null {
+  if (auth.currentUser) {
+    const u = auth.currentUser;
+    return {
+      uid: u.uid,
+      email: u.email,
+      displayName: u.displayName,
+      photoURL: u.photoURL,
+      getIdToken: () => u.getIdToken(),
+    };
+  }
   try {
     const raw = localStorage.getItem('bugbuster_user');
     if (!raw) return null;

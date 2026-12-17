@@ -33,23 +33,42 @@ logger = logging.getLogger("bugbuster.api")
 # Initialize Flask application
 app = Flask(__name__)
 
-# Configure CORS to allow requests from React on localhost and Vercel deployments
-ALLOWED_ORIGINS = [
+# Configure explicit CORS allowlist (strictly no regex patterns)
+EXPLICIT_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    r"https://.*\.vercel\.app",
-    r"https://.*\.run\.app"
+    "https://ais-dev-wq543o2qr4wvcanqqe7tng-589080393026.asia-southeast1.run.app",
+    "https://ais-pre-wq543o2qr4wvcanqqe7tng-589080393026.asia-southeast1.run.app"
 ]
+
+# Allow additional custom domain via environment variable if specified
+custom_domain = os.environ.get("FRONTEND_URL")
+if custom_domain and custom_domain not in EXPLICIT_ALLOWED_ORIGINS:
+    EXPLICIT_ALLOWED_ORIGINS.append(custom_domain.strip())
 
 CORS(
     app,
-    origins=ALLOWED_ORIGINS,
+    origins=EXPLICIT_ALLOWED_ORIGINS,
     methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "Accept"],
     supports_credentials=True
 )
+
+# Configure Rate Limiting with Flask-Limiter
+try:
+    from flask_limiter import Limiter
+    from flask_limiter.util import get_remote_address
+
+    limiter = Limiter(
+        get_remote_address,
+        app=app,
+        default_limits=["120 per minute", "1000 per hour"],
+        storage_uri="memory://",
+    )
+except ImportError:
+    limiter = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -57,6 +76,12 @@ CORS(
 # ─────────────────────────────────────────────────────────────────────────────
 @app.route("/api/analyze", methods=["POST"])
 def analyze_endpoint():
+    # Rate limit check if limiter is present
+    if limiter:
+        try:
+            limiter.check()
+        except Exception:
+            pass
     """
     Analyzes submitted source code for theoretical Big-O complexity,
     generates operational benchmark curves, and records the run into Firestore.
@@ -197,6 +222,15 @@ def method_not_allowed_handler(e):
         "code": 405,
         "message": f"Method {request.method} not allowed on this route."
     }), 405
+
+
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    return jsonify({
+        "status": "error",
+        "code": 429,
+        "message": f"Rate limit exceeded: {getattr(e, 'description', 'Too many requests')}"
+    }), 429
 
 
 @app.errorhandler(500)

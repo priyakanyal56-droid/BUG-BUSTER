@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "Analysis": {
+      "title": "Analysis",
+      "description": "A single code complexity and performance evaluation record",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who performed the analysis",
+          "maxLength": 128
+        },
+        "filename": {
+          "type": "string",
+          "description": "Source filename",
+          "maxLength": 128
+        },
+        "language": {
+          "type": "string",
+          "description": "Programming language (python, javascript, etc.)",
+          "maxLength": 32
+        },
+        "code": {
+          "type": "string",
+          "description": "Source code that was analyzed",
+          "maxLength": 65536
+        },
+        "time_complexity": {
+          "type": "string",
+          "description": "Asymptotic Big-O time complexity class",
+          "maxLength": 32
+        },
+        "space_complexity": {
+          "type": "string",
+          "description": "Asymptotic Big-O space complexity class",
+          "maxLength": 32
+        },
+        "efficiency_score": {
+          "type": "number",
+          "description": "Algorithmic efficiency score from 0 to 100"
+        },
+        "suggestions": {
+          "type": "array",
+          "description": "List of optimization recommendations"
+        },
+        "chart_data": {
+          "type": "array",
+          "description": "Execution benchmark scaling data points"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of analysis creation"
+        }
+      },
+      "required": ["language", "code", "time_complexity", "space_complexity"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Basic user account profile",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user ID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 128
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar photo URL",
+          "maxLength": 1024
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Account registration timestamp"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/analyses/{analysisId}": {
+      "schema": "Analysis",
+      "description": "Historical code complexity and performance evaluations"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile accounts"
+    }
+  }
+}

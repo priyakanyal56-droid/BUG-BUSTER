@@ -1,5 +1,5 @@
-import { AnalysisResult, HistoryItem, SupportedLanguage } from '../types/analyzer';
-import { analyzeCode } from './analyzerEngine';
+import { AnalysisResult, HistoryItem, SupportedLanguage, OptimizationSuggestion } from '../types/analyzer';
+import { analyzeCode, inspectCodeHeuristically } from './analyzerEngine';
 
 const STORAGE_KEY = 'bugbuster_history';
 
@@ -63,9 +63,28 @@ export async function fetchAnalysis(
     if (res.ok) {
       const resp = await res.json();
       
-      // If response is from Flask REST API format
+      // If response is from Gemini AI or full AnalysisResult format
       if (resp.status === 'success' && resp.data) {
         const payload = resp.data;
+
+        // Check if payload is already a full AnalysisResult from Gemini 3.8 Flash
+        if (payload.timeComplexity && typeof payload.timeComplexity === 'object' && Array.isArray(payload.suggestions) && payload.suggestions.length > 0) {
+          const geminiResult = payload as AnalysisResult;
+          saveToHistory({
+            id: geminiResult.id || `eval_${Date.now()}`,
+            title: `${filename} (Gemini AI)`,
+            filename,
+            language,
+            code,
+            timestamp: 'Just now',
+            timeComplexity: geminiResult.timeComplexity.worstCase,
+            spaceComplexity: geminiResult.spaceComplexity.complexity,
+            efficiencyScore: geminiResult.efficiency.score,
+          });
+          return geminiResult;
+        }
+
+        // Otherwise handle legacy Python AST payload format
         const timeComp = (payload.time_complexity || 'O(N)') as any;
         const spaceComp = (payload.space_complexity || 'O(1)') as any;
         const effScore = payload.efficiency_score || 80;
@@ -87,16 +106,17 @@ export async function fetchAnalysis(
           oN2: Math.min(100_000_000, pt.n * pt.n),
         }));
 
-        const suggestionsList = (payload.suggestions || []).map((s: string, idx: number) => ({
-          title: `Optimization Recommendation #${idx + 1}`,
-          bottleneck: 'Identified computational bottleneck during AST inspection',
-          recommendation: s,
-          expectedImprovement: 'Scales asymptotic bounds down toward linear O(N)',
-          speedupBadge: '🚀 Recommended Optimization',
-          originalSnippet: code.split('\n').slice(0, 4).join('\n'),
-          optimizedSnippet: `# Refactored implementation\n${s}`,
-          explanation: s,
-        }));
+        const heuristic = inspectCodeHeuristically(code, language);
+        const firstPayloadSuggestion = payload.suggestions?.[0];
+        const hasValidOptimizedCode = 
+          typeof firstPayloadSuggestion === 'object' && 
+          firstPayloadSuggestion?.optimizedSnippet && 
+          !firstPayloadSuggestion.optimizedSnippet.includes('Quadratic bottleneck:') &&
+          !firstPayloadSuggestion.optimizedSnippet.includes('# Refactored implementation\nQuadratic');
+
+        const suggestionsList: OptimizationSuggestion[] = hasValidOptimizedCode
+          ? payload.suggestions
+          : [heuristic.suggestion];
 
         // Dynamic ticker calculated from backend chart points
         const pt10 = mappedChartData[0]?.inputCodeMs ?? 0.001;
@@ -234,4 +254,27 @@ export function deleteHistoryItem(id: string): HistoryItem[] {
   } catch {
     return [];
   }
+}
+
+export async function optimizeCodeDirectly(
+  code: string,
+  language: SupportedLanguage,
+  filename: string
+): Promise<OptimizationSuggestion | null> {
+  try {
+    const res = await fetch('/api/optimize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, language, filename }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.status === 'success' && data.optimization) {
+        return data.optimization;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to call /api/optimize:', err);
+  }
+  return null;
 }

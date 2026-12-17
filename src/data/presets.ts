@@ -35,8 +35,15 @@ print("Sorted:", result)`,
         if arr[j] > arr[j + 1]:
             arr[j], arr[j + 1] = arr[j + 1], arr[j]`,
       optimizedSnippet: `# Optimized in-place Python sorting via Timsort O(n log n)
-def optimized_sort(arr):
-    return sorted(arr)`,
+def bubble_sort(n):
+    # Built-in Timsort achieves O(n log n) worst-case and O(n) best-case
+    arr = list(range(n, 0, -1))
+    arr.sort()
+    return arr
+
+# Test execution
+result = bubble_sort(10)
+print("Sorted:", result)`,
       explanation: 'Timsort exploits existing runs of ordered data, dropping comparison passes from N²/2 down to N log N.'
     }
   },
@@ -119,12 +126,20 @@ console.log(findPairWithSum([2, 7, 11, 15], 9));`,
     if (arr[i] + arr[j] === target) return [i, j];
   }
 }`,
-      optimizedSnippet: `const seen = new Map();
-for (let i = 0; i < arr.length; i++) {
-  const complement = target - arr[i];
-  if (seen.has(complement)) return [seen.get(complement), i];
-  seen.set(arr[i], i);
-}`,
+      optimizedSnippet: `// Two-Sum Optimized via Hash Map O(n)
+function findPairWithSum(arr, target) {
+  const seen = new Map();
+  for (let i = 0; i < arr.length; i++) {
+    const complement = target - arr[i];
+    if (seen.has(complement)) {
+      return [seen.get(complement), i];
+    }
+    seen.set(arr[i], i);
+  }
+  return null;
+}
+
+console.log(findPairWithSum([2, 7, 11, 15], 9));`,
       explanation: 'Using a Hash Map enables instant O(1) amortized complement lookups, turning a quadratic bottleneck into a single linear pass.'
     }
   },
@@ -156,12 +171,16 @@ print("fib(10) =", fibonacci(10))`,
       originalSnippet: `def fibonacci(n):
     if n <= 1: return n
     return fibonacci(n - 1) + fibonacci(n - 2)`,
-      optimizedSnippet: `def fibonacci(n):
-    if n <= 1: return n
+      optimizedSnippet: `# Constant Space O(1) Iterative Fibonacci Calculation
+def fibonacci(n):
+    if n <= 1:
+        return n
     prev, curr = 0, 1
     for _ in range(2, n + 1):
         prev, curr = curr, prev + curr
-    return curr`,
+    return curr
+
+print("fib(10) =", fibonacci(10))`,
       explanation: 'Iterative calculation avoids stack frames entirely and drops operations from trillions down to a simple n-step loop.'
     }
   },

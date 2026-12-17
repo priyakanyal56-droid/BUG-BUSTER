@@ -14,7 +14,8 @@ import {
   Sparkles,
   Lock,
   User,
-  LogOut
+  LogOut,
+  Home
 } from 'lucide-react';
 import { AppUser } from '../services/firebaseAuth';
 
@@ -22,7 +23,6 @@ interface LandingPageProps {
   onNavigateToAnalyzer: () => void;
   onOpenDocs: () => void;
   onOpenAuth: () => void;
-  onOpenPro?: () => void;
   currentUser: AppUser | null;
   onSignOut: () => void;
 }
@@ -31,7 +31,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onNavigateToAnalyzer,
   onOpenDocs,
   onOpenAuth,
-  onOpenPro,
   currentUser,
   onSignOut,
 }) => {
@@ -58,13 +57,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          {/* Navigation links (Features link removed as requested; Pricing, Documentation, Benchmarks retained) */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          {/* Navigation links */}
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <button 
-              onClick={onOpenPro} 
-              className="hover:text-cyan-300 transition-colors cursor-pointer"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
+              className="flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 font-semibold transition-colors cursor-pointer"
             >
-              Pricing
+              <Home className="w-4 h-4" />
+              <span>Home</span>
             </button>
             <button 
               onClick={onOpenDocs} 
@@ -77,24 +77,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          {/* Top Right Navigation Controls: Plans Badges & Glowing Neon Login Button */}
+          {/* Top Right Navigation Controls: Glowing Neon Login Button */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* Plans Badge: Free Plan badge next to Upgrade to Pro — ₹500 badge */}
-            <div className="flex items-center gap-1.5">
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-white/5 border border-white/10 text-slate-300">
-                Free Plan
-              </span>
-              <button
-                onClick={onOpenPro}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-purple-600/20 hover:from-amber-500/30 hover:to-purple-600/30 border border-amber-500/40 text-amber-300 hover:text-white shadow-[0_0_12px_rgba(245,158,11,0.25)] transition-all cursor-pointer active:scale-95"
-                title="Upgrade to Pro Plan — ₹500"
-              >
-                <Sparkles className="w-3 h-3 text-amber-400" />
-                <span>Upgrade to Pro — ₹500</span>
-              </button>
-            </div>
-
-            {/* Auth Controls: Glowing Neon Box Border around Login / Sign-Up */}
             {currentUser ? (
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs">
@@ -108,7 +92,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   onClick={onSignOut}
                   className="p-2 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
-                  title="Sign Out"
+                  title="Log Out"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -119,7 +103,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-slate-900/90 border border-[#06B6D4] shadow-[0_0_15px_rgba(6,182,212,0.4)] hover:bg-[#06B6D4]/10 transition-all cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5 text-[#06B6D4]" />
-                <span>Login / Sign-Up</span>
+                <span>Log In</span>
               </button>
             )}
           </div>
@@ -296,7 +280,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Firebase History Vault
             </h3>
             <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-              Sign in with Firebase Auth to automatically attach JWT Bearer tokens to all API requests and sync historical benchmark executions.
+              Log in with Firebase Auth to automatically attach JWT Bearer tokens to all API requests and sync historical benchmark executions.
             </p>
           </div>
         </div>
@@ -311,12 +295,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span>Production Code Complexity & Performance SaaS</span>
           </div>
           <div className="flex items-center gap-4 font-mono text-[11px] text-slate-400">
-            <button onClick={onOpenDocs} className="hover:text-cyan-300 cursor-pointer">
-              Docs
+            <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="hover:text-cyan-300 cursor-pointer">
+              Home
             </button>
             <span>·</span>
-            <button onClick={onOpenPro} className="hover:text-cyan-300 cursor-pointer">
-              Pricing
+            <button onClick={onOpenDocs} className="hover:text-cyan-300 cursor-pointer">
+              Docs
             </button>
             <span>·</span>
             <span>v3.0.0</span>

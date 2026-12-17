@@ -1,18 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import { SupportedLanguage } from '../types/analyzer';
+import { EditorProblem } from '../types/problems';
+import { lintCode } from '../services/linterService';
+import { ProblemsPanel } from './ProblemsPanel';
 import { 
   Play, 
   Save, 
   FileCode, 
   Check, 
   Copy, 
-  RotateCcw, 
   ChevronDown,
-  Sparkles,
-  Terminal,
   Maximize2,
-  Minimize2
+  Minimize2,
+  XCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Zap
 } from 'lucide-react';
 
 interface CodeEditorPanelProps {
@@ -28,6 +33,9 @@ interface CodeEditorPanelProps {
   onCursorChange?: (pos: { line: number; col: number }) => void;
   isEnlarged?: boolean;
   onToggleEnlarge?: () => void;
+  onProblemsChange?: (problems: EditorProblem[]) => void;
+  isProblemsOpen?: boolean;
+  onToggleProblemsOpen?: () => void;
 }
 
 const LANGUAGES: { id: SupportedLanguage; label: string; ext: string }[] = [
@@ -51,10 +59,68 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
   onCursorChange,
   isEnlarged,
   onToggleEnlarge,
+  onProblemsChange,
+  isProblemsOpen: controlledIsOpen,
+  onToggleProblemsOpen,
 }) => {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
+  
+  // Real-time Problems / Linter State
+  const [problems, setProblems] = useState<EditorProblem[]>([]);
+  const [localIsOpen, setLocalIsOpen] = useState(false);
+  const [selectedProblemId, setSelectedProblemId] = useState<string | null>(null);
+
+  const isProblemsOpen = controlledIsOpen !== undefined ? controlledIsOpen : localIsOpen;
+  const toggleProblems = onToggleProblemsOpen || (() => setLocalIsOpen(!localIsOpen));
+
+  // Editor and Monaco instance references
+  const editorRef = useRef<any>(null);
+  const monacoRef = useRef<any>(null);
+  const decorationsRef = useRef<string[]>([]);
+
+  // Count errors and warnings
+  const errorCount = problems.filter((p) => p.severity === 'error').length;
+  const warningCount = problems.filter((p) => p.severity === 'warning').length;
+
+  // Real-time linting & Monaco marker synchronization
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const detectedProblems = lintCode(code, language, filename);
+      setProblems(detectedProblems);
+      if (onProblemsChange) onProblemsChange(detectedProblems);
+
+      // Synchronize with Monaco Editor Model Markers (Squiggly Underlines & Hover Tooltips)
+      if (editorRef.current && monacoRef.current) {
+        const editor = editorRef.current;
+        const monaco = monacoRef.current;
+        const model = editor.getModel();
+
+        if (model) {
+          const markers = detectedProblems.map((prob) => ({
+            severity:
+              prob.severity === 'error'
+                ? monaco.MarkerSeverity.Error
+                : monaco.MarkerSeverity.Warning,
+            startLineNumber: prob.line,
+            startColumn: prob.column,
+            endLineNumber: prob.endLine || prob.line,
+            endColumn: prob.endColumn || Math.max(prob.column + 4, 25),
+            message: prob.suggestion 
+              ? `${prob.message}\n💡 Suggestion: ${prob.suggestion}` 
+              : prob.message,
+            source: prob.source,
+            code: prob.codeRule,
+          }));
+
+          monaco.editor.setModelMarkers(model, 'bugbuster-linter', markers);
+        }
+      }
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [code, language, filename]);
 
   const handleCopy = async () => {
     try {
@@ -72,12 +138,41 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const handleEditorMount = (editor: any) => {
+  const handleEditorMount = (editor: any, monaco: any) => {
+    editorRef.current = editor;
+    monacoRef.current = monaco;
+
+    // Track cursor changes
     editor.onDidChangeCursorPosition((e: any) => {
       const pos = { line: e.position.lineNumber, col: e.position.column };
       setCursor(pos);
       if (onCursorChange) onCursorChange(pos);
     });
+
+    // Run initial linting
+    const initialProblems = lintCode(code, language, filename);
+    setProblems(initialProblems);
+
+    const model = editor.getModel();
+    if (model) {
+      const markers = initialProblems.map((prob) => ({
+        severity:
+          prob.severity === 'error'
+            ? monaco.MarkerSeverity.Error
+            : monaco.MarkerSeverity.Warning,
+        startLineNumber: prob.line,
+        startColumn: prob.column,
+        endLineNumber: prob.endLine || prob.line,
+        endColumn: prob.endColumn || Math.max(prob.column + 4, 25),
+        message: prob.suggestion 
+          ? `${prob.message}\n💡 Suggestion: ${prob.suggestion}` 
+          : prob.message,
+        source: prob.source,
+        code: prob.codeRule,
+      }));
+
+      monaco.editor.setModelMarkers(model, 'bugbuster-linter', markers);
+    }
   };
 
   const handleLanguageChange = (newLang: SupportedLanguage) => {
@@ -89,10 +184,56 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
     }
   };
 
+  // Interactive Jump-to-Line in Monaco Editor
+  const handleSelectProblem = (problem: EditorProblem) => {
+    setSelectedProblemId(problem.id);
+    if (!editorRef.current || !monacoRef.current) return;
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+
+    // 1. Position cursor at exact line and column
+    editor.setPosition({ lineNumber: problem.line, column: problem.column });
+
+    // 2. Center the line in the viewport
+    editor.revealLineInCenter(problem.line);
+
+    // 3. Highlight selection
+    editor.setSelection({
+      startLineNumber: problem.line,
+      startColumn: problem.column,
+      endLineNumber: problem.endLine || problem.line,
+      endColumn: problem.endColumn || Math.max(problem.column + 6, 20),
+    });
+
+    // 4. Focus editor
+    editor.focus();
+
+    // 5. Flash prominent whole-line background decoration
+    const isError = problem.severity === 'error';
+    decorationsRef.current = editor.deltaDecorations(decorationsRef.current, [
+      {
+        range: new monaco.Range(problem.line, 1, problem.line, 1),
+        options: {
+          isWholeLine: true,
+          className: isError ? 'line-highlight-error' : 'line-highlight-warning',
+        },
+      },
+    ]);
+
+    // Clear highlight decoration after 2.5 seconds
+    setTimeout(() => {
+      if (editorRef.current) {
+        decorationsRef.current = editorRef.current.deltaDecorations(decorationsRef.current, []);
+      }
+    }, 2500);
+  };
+
   return (
     <div className="flex flex-col h-full min-h-0 w-full rounded-2xl bg-[#13131F]/90 border border-white/10 backdrop-blur-md shadow-2xl overflow-hidden">
       
-      {/* 🟢 HEADER BAR: Filename, [Run], [Save] */}
+      {/* ───────────────────────────────────────────────────────────── */}
+      {/* 🟢 HEADER BAR: Filename, [Run], [Save], Maximize/Minimize     */}
+      {/* ───────────────────────────────────────────────────────────── */}
       <div className="h-12 shrink-0 px-4 border-b border-white/10 bg-slate-950/70 flex items-center justify-between select-none">
         {/* Filename with editable or clickable field */}
         <div className="flex items-center gap-2">
@@ -154,7 +295,9 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
         </div>
       </div>
 
-      {/* 🔵 EDITOR BODY: Monaco Editor (VS Code Dark+) */}
+      {/* ───────────────────────────────────────────────────────────── */}
+      {/* 🔵 EDITOR BODY: Monaco Editor (VS Code Dark+)                */}
+      {/* ───────────────────────────────────────────────────────────── */}
       <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#0A0A16]">
         <Editor
           height="100%"
@@ -186,7 +329,7 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
             fontLigatures: true,
             lineNumbers: 'on',
             lineNumbersMinChars: 3,
-            glyphMargin: false,
+            glyphMargin: true,
             folding: true,
             wordWrap: 'on',
             cursorBlinking: 'smooth',
@@ -204,25 +347,73 @@ export const CodeEditorPanel: React.FC<CodeEditorPanelProps> = ({
         <div className="absolute top-0 right-0 w-36 h-36 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
       </div>
 
-      {/* 🟣 FOOTER BAR: Cursor Indicator & Language Selector */}
-      <div className="h-9 shrink-0 px-4 border-t border-white/10 bg-slate-950/80 flex items-center justify-between text-xs font-mono text-slate-400 select-none">
+      {/* ───────────────────────────────────────────────────────────── */}
+      {/* 🔴 PROBLEMS / ERROR LIST PANEL (VS Code Style)                */}
+      {/* ───────────────────────────────────────────────────────────── */}
+      <ProblemsPanel
+        problems={problems}
+        isOpen={isProblemsOpen}
+        onToggleOpen={toggleProblems}
+        onSelectProblem={handleSelectProblem}
+        selectedProblemId={selectedProblemId}
+        filename={filename}
+      />
+
+      {/* ───────────────────────────────────────────────────────────── */}
+      {/* 🟣 FOOTER BAR: Cursor Indicator, Problems Tab & Language       */}
+      {/* ───────────────────────────────────────────────────────────── */}
+      <div className="h-9 shrink-0 px-4 border-t border-white/10 bg-slate-950/90 flex items-center justify-between text-xs font-mono text-slate-400 select-none">
         
-        {/* Cursor position indicator */}
+        {/* Left Side: Cursor Position + Problems Quick Toggler */}
         <div className="flex items-center gap-3">
           <span className="text-slate-300">
             Line {cursor.line}, Col {cursor.col}
           </span>
+          
           <span className="text-slate-600">·</span>
+
+          {/* Quick Clickable Problems Status Indicator */}
+          <button
+            onClick={toggleProblems}
+            className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer group"
+            title="Toggle Problems / Error Panel"
+          >
+            {errorCount === 0 && warningCount === 0 ? (
+              <span className="flex items-center gap-1 text-emerald-400 text-[11px]">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>0 Problems</span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-2 text-[11px]">
+                {errorCount > 0 && (
+                  <span className="flex items-center gap-1 text-red-400 font-bold group-hover:underline">
+                    <XCircle className="w-3 h-3" />
+                    <span>{errorCount}</span>
+                  </span>
+                )}
+                {warningCount > 0 && (
+                  <span className="flex items-center gap-1 text-amber-400 font-bold group-hover:underline">
+                    <AlertTriangle className="w-3 h-3" />
+                    <span>{warningCount}</span>
+                  </span>
+                )}
+              </span>
+            )}
+          </button>
+
+          <span className="text-slate-600">·</span>
+
+          {/* Copy Button */}
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 hover:text-cyan-300 transition-colors"
+            className="flex items-center gap-1 hover:text-cyan-300 transition-colors cursor-pointer"
           >
             {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
             <span className="text-[11px]">{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
 
-        {/* Language selector dropdown */}
+        {/* Right Side: Language Selector Dropdown */}
         <div className="relative flex items-center">
           <select
             value={language}

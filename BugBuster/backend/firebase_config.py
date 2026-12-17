@@ -74,13 +74,38 @@ def init_firebase():
                 except Exception as e:
                     logger.warning(f"Error inspecting serviceAccountKey.json: {e}")
 
+        # Determine database ID
+        database_id = os.environ.get("FIRESTORE_DATABASE_ID")
+        if not database_id:
+            try:
+                for candidate in [
+                    os.path.join(os.path.dirname(os.path.dirname(current_dir)), "firebase-applet-config.json"),
+                    os.path.join(current_dir, "..", "..", "firebase-applet-config.json"),
+                    "firebase-applet-config.json"
+                ]:
+                    if os.path.exists(candidate):
+                        with open(candidate, "r", encoding="utf-8") as f:
+                            database_id = json.load(f).get("firestoreDatabaseId")
+                            if database_id:
+                                break
+            except Exception:
+                pass
+
+        def get_firestore_client():
+            if database_id and database_id != "(default)":
+                try:
+                    return firestore.client(database=database_id)
+                except Exception:
+                    return firestore.client()
+            return firestore.client()
+
         # 3. Attempt initialization
         if cred:
             if not firebase_admin._apps:
                 firebase_app = firebase_admin.initialize_app(cred)
             else:
                 firebase_app = firebase_admin.get_app()
-            db = firestore.client()
+            db = get_firestore_client()
             _is_connected = True
             logger.info("Firestore client initialized successfully.")
         else:
@@ -90,7 +115,7 @@ def init_firebase():
                     firebase_app = firebase_admin.initialize_app()
                 else:
                     firebase_app = firebase_admin.get_app()
-                db = firestore.client()
+                db = get_firestore_client()
                 _is_connected = True
                 logger.info("Firestore client initialized with default application credentials.")
             except Exception:
